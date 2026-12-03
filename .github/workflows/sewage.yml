@@ -19,10 +19,6 @@ jobs:
         run: |
           uv sync
 
-      - name: Install Playwright browsers
-        run: |
-          uv run playwright install chromium
-
       - name: Run sewage script
         run: |
           uv run python -u get_data.py
