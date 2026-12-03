@@ -1,11 +1,6 @@
 #!/usr/bin/env python
 
 import asyncio
-import logging
-from playwright.async_api import Error as PlaywrightError, async_playwright
-import os
-import sys
-import csv
 import json
 import os
 from datetime import date, datetime, timedelta, timezone
@@ -44,138 +39,38 @@ IMPACT_RANK = {
     "Not Impacted": 1,
     "Not Applicable": 0,
     "": 0,
-    None: 0
+    None: 0,
 }
 
-# ---------------------------------------------------------
-# HANDLE COOKIE BANNER (Reject if possible)
-# ---------------------------------------------------------
-async def handle_cookies(page):
-    selectors = [
-        'button#onetrust-reject-all-handler',          # explicit reject
-        'button[aria-label="Reject all"]',             # aria reject
-        'button[title="Reject all"]',                  # title reject
-        'button#onetrust-accept-btn-handler',          # fallback accept
-    ]
 
-    for sel in selectors:
-        try:
-            btn = await page.query_selector(sel)
-            if btn:
-                await btn.click()
-                return
-        except:
-            pass
-
-    # Some pages require opening "Manage Options" first
-    try:
-        manage = await page.query_selector('button#onetrust-pc-btn-handler')
-        if manage:
-            await manage.click()
-            await page.wait_for_timeout(500)
-
-            reject2 = await page.query_selector('button#onetrust-reject-all-handler')
-            if reject2:
-                await reject2.click()
-    except:
-        pass
+def format_timestamp(timestamp_ms):
+    return datetime.fromtimestamp(
+        timestamp_ms / 1000, tz=timezone.utc
+    ).strftime("%d/%m/%Y %H:%M:%S GMT")
 
 
-# ---------------------------------------------------------
-# DOWNLOAD CSV FOR ONE SITE
-# ---------------------------------------------------------
-async def get_sewage(url, download_dir):
-    if not os.path.exists(download_dir):
-        os.makedirs(download_dir)
+def fetch_release_records(start_date, end_date):
+    site_values = ", ".join(
+        "'" + site.replace("'", "''") + "'" for site in BATHING_SITES
+    )
+    end_exclusive = end_date + timedelta(days=1)
+    where = (
+        f"BathingSite IN ({site_values}) "
+        f"AND Start >= TIMESTAMP '{start_date:%Y-%m-%d} 00:00:00' "
+        f"AND Start < TIMESTAMP '{end_exclusive:%Y-%m-%d} 00:00:00'"
+    )
 
-    async with async_playwright() as p:
-        browser = await p.chromium.launch(
-            headless=True,
-            # Lambda blocks Chromium's zygote and GPU child-process operations.
-            args=[
-                "--disable-gpu",
-                "--disable-setuid-sandbox",
-                "--no-zygote",
-            ],
-        )
-        context = None
-        try:
-            context = await browser.new_context(accept_downloads=True)
+    params = {
+        "where": where,
+        "outFields": (
+            "Status,Start,End_,Outfall,BathingSite,Impact_Status"
+        ),
+        "orderByFields": "Start DESC",
+        "resultRecordCount": 1000,
+        "returnGeometry": "false",
+        "f": "json",
+    }
 
-            print(
-                "Playwright state before page creation: "
-                f"browser_connected={browser.is_connected()}, "
-                f"context_closed={context.is_closed()}",
-                flush=True,
-            )
-            try:
-                page = await context.new_page()
-            except PlaywrightError as error:
-                raise RuntimeError(
-                    "Could not create Playwright page "
-                    f"(browser_connected={browser.is_connected()}, "
-                    f"context_closed={context.is_closed()})"
-                ) from error
-            try:
-                print(f"Request URL: {url}", flush=True)
-                await page.goto(url)
-                print(f"Handling cookie for {page}")
-                await handle_cookies(page)
-
-                parsed = urlparse(url)
-                params = parse_qs(parsed.query)
-                print(f"Got params: {params}")
-                outfall_value = params.get("Outfall", [None])[0]
-                print(f"Got outfall: {outfall_value}")
-                bathing = "SANDGATE GRANVILLE PARADE"
-
-                try:
-                    await page.wait_for_selector(
-                        'button#onetrust-accept-btn-handler', timeout=20000
-                    )
-                    await page.click('button#onetrust-accept-btn-handler')
-                except:
-                    pass
-
-                print("Waiting for page")
-                await page.wait_for_timeout(10000)
-                await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-
-                print("Looking for csv export button")
-                buttons = await page.query_selector_all(
-                    'button[aria-label="Export table data to CSV"]'
-                )
-                if not buttons:
-                    print(f"No CSV available for {outfall_value}")
-                    return None
-
-                print("Downloading data")
-                async with page.expect_download() as download_info:
-                    await page.click('button[aria-label="Export table data to CSV"]')
-                    await page.click('button[aria-label="Continue"]')
-
-                download = await download_info.value
-                print(f"Downloaded data: {download}")
-
-                filename = f"{bathing}.csv"
-                final_path = os.path.join(download_dir, filename)
-                print("Saving data")
-                await download.save_as(final_path)
-                return final_path
-            finally:
-                await page.close()
-        finally:
-            try:
-                if context is not None:
-                    await context.close()
-            finally:
-                await browser.close()
-
-
-# ---------------------------------------------------------
-# PARSE CSV → JSON RECORDS
-# ---------------------------------------------------------
-def parse_csv_to_records(csv_path):
     records = []
     offset = 0
     while True:
@@ -301,43 +196,19 @@ def consolidate_records(records):
 
 async def get_data(report_dir=report_dir_glob):
     pathcontains = os.getenv("PWD", "")
-    is_lambda = bool(os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
-    use_days = 3 if "runner" in pathcontains or is_lambda else 5
+    use_days = 3 if "runner" in pathcontains else 5
     print(f"Delta days = {use_days}")
 
     end_date = date.today()
     start_date = end_date - timedelta(days=use_days)
     print(f"Start date: {start_date}")
+    print(f"End date: {end_date}")
 
-    start_str = start_date.strftime("%Y-%m-%d")
-    end_str = end_date.strftime("%Y-%m-%d")
-    print(f"End date: {end_str}")
+    records = await asyncio.to_thread(fetch_release_records, start_date, end_date)
+    print(f"Fetched {len(records)} release records for {', '.join(BATHING_SITES)}")
+    consolidated = consolidate_records(records)
 
-    downloaded_files = []
-    all_records = []
-
-    site = "SANDGATE GRANVILLE PARADE"
-
-    url = (
-        f"https://riversandseaswatch.southernwater.co.uk/release-history?"
-        f"BathingSite={site}&StartDate={start_str}T00%3A00&EndDate={end_str}T23%3A59"
-    )
-
-    try:
-        csv_path = await get_sewage(url, download_dir)
-        if csv_path:
-            downloaded_files.append(csv_path)
-            records = parse_csv_to_records(csv_path)
-            all_records.extend(records)
-    except Exception as e:
-        logging.exception("Failed to collect sewage data for %s", site)
-        raise RuntimeError(
-            f"Failed to collect sewage data for {site}: {type(e).__name__}: {e}"
-        ) from e
-
-    if not os.path.exists(report_dir):
-        os.makedirs(report_dir)
-
+    os.makedirs(report_dir, exist_ok=True)
     json_path = os.path.join(report_dir, "sewage.json")
     with open(json_path, "w", encoding="utf-8") as json_file:
         if consolidated:
