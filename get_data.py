@@ -1,225 +1,181 @@
 #!/usr/bin/env python
 
 import asyncio
-from playwright.async_api import async_playwright
-import os
-import sys
-import csv
 import json
-from datetime import date, timedelta, datetime
-from urllib.parse import urlparse, parse_qs
+import os
+from datetime import date, datetime, timedelta, timezone
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
-download_dir_glob = os.path.abspath("downloads")
 report_dir_glob = os.path.abspath("reports")
 
-# ---------------------------------------------------------
-# Severity ranking
-# ---------------------------------------------------------
+RELEASE_HISTORY_QUERY_URL = (
+    "https://services-eu1.arcgis.com/6qJmARkS2dt2IjVA/arcgis/rest/services/"
+    "COR_RO_RSW_MainData_PROD_View/FeatureServer/5/query"
+)
+BATHING_SITES = (
+    "DYMCHURCH",
+    "FOLKESTONE",
+    "HYTHE",
+    "SANDGATE GRANVILLE PARADE",
+    "SEABROOK",
+    "ST MARGARETS BAY",
+    "ST MARYS BAY (KENT)"
+)
+
 STATUS_RANK = {
+    "Under Review": 4,
     "Genuine": 3,
     "Potential": 2,
     "Ended": 1,
+    "Not Genuine": 0,
     "": 0,
-    None: 0
+    None: 0,
 }
 
 IMPACT_RANK = {
     "Impacted": 3,
     "Possibly Impacted": 2,
     "Not Impacted": 1,
+    "Not Applicable": 0,
     "": 0,
-    None: 0
+    None: 0,
 }
 
-# ---------------------------------------------------------
-# HANDLE COOKIE BANNER (Reject if possible)
-# ---------------------------------------------------------
-async def handle_cookies(page):
-    selectors = [
-        'button#onetrust-reject-all-handler',          # explicit reject
-        'button[aria-label="Reject all"]',             # aria reject
-        'button[title="Reject all"]',                  # title reject
-        'button#onetrust-accept-btn-handler',          # fallback accept
-    ]
 
-    for sel in selectors:
-        try:
-            btn = await page.query_selector(sel)
-            if btn:
-                await btn.click()
-                return
-        except:
-            pass
-
-    # Some pages require opening "Manage Options" first
-    try:
-        manage = await page.query_selector('button#onetrust-pc-btn-handler')
-        if manage:
-            await manage.click()
-            await page.wait_for_timeout(500)
-
-            reject2 = await page.query_selector('button#onetrust-reject-all-handler')
-            if reject2:
-                await reject2.click()
-    except:
-        pass
+def format_timestamp(timestamp_ms):
+    return datetime.fromtimestamp(
+        timestamp_ms / 1000, tz=timezone.utc
+    ).strftime("%d/%m/%Y %H:%M:%S GMT")
 
 
-# ---------------------------------------------------------
-# DOWNLOAD CSV FOR ONE SITE
-# ---------------------------------------------------------
-async def get_sewage(url, download_dir):
-    if not os.path.exists(download_dir):
-        os.makedirs(download_dir)
+def fetch_release_records(start_date, end_date):
+    site_values = ", ".join(
+        "'" + site.replace("'", "''") + "'" for site in BATHING_SITES
+    )
+    end_exclusive = end_date + timedelta(days=1)
+    where = (
+        f"BathingSite IN ({site_values}) "
+        f"AND Start >= TIMESTAMP '{start_date:%Y-%m-%d} 00:00:00' "
+        f"AND Start < TIMESTAMP '{end_exclusive:%Y-%m-%d} 00:00:00'"
+    )
 
-    async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=True)
-        context = await browser.new_context(accept_downloads=True)
+    params = {
+        "where": where,
+        "outFields": (
+            "Status,Start,End_,Outfall,BathingSite,Impact_Status"
+        ),
+        "orderByFields": "Start DESC",
+        "resultRecordCount": 1000,
+        "returnGeometry": "false",
+        "f": "json",
+    }
 
-        print("Starting new page")
-        page = await context.new_page()
-        print(f"Goto: {url}")
-        await page.goto(url)
-        print(f"Handling cookie for {page}")
-        await handle_cookies(page)
-
-        parsed = urlparse(url)
-        params = parse_qs(parsed.query)
-        print(f"Got params: {params}")
-        outfall_value = params.get("Outfall", [None])[0]
-        print(f"Got outfall: {outfall_value}")
-        bathing = "SANDGATE GRANVILLE PARADE"
-
-        try:
-            await page.wait_for_selector('button#onetrust-accept-btn-handler', timeout=20000)
-            await page.click('button#onetrust-accept-btn-handler')
-        except:
-            pass
-
-        print("Waiting for page")
-        await page.wait_for_timeout(10000)
-        await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-
-        print("Looking for csv export button")
-        buttons = await page.query_selector_all('button[aria-label="Export table data to CSV"]')
-        if not buttons:
-            print(f"No CSV available for {outfall_value}")
-            await browser.close()
-            return None
-
-        print("Downloading data")
-        async with page.expect_download() as download_info:
-            await page.click('button[aria-label="Export table data to CSV"]')
-            await page.click('button[aria-label="Continue"]')
-
-        download = await download_info.value
-        print(f"Downloaded data: {download}")
-
-        # filename = f"{outfall_value}.csv"
-        filename = f"{bathing}.csv"
-        final_path = os.path.join(download_dir, filename)
-        print("Saving data")
-        await download.save_as(final_path)
-
-        print("Closing browser")
-        await browser.close()
-        return final_path
-
-
-# ---------------------------------------------------------
-# PARSE CSV → JSON RECORDS
-# ---------------------------------------------------------
-def parse_csv_to_records(csv_path):
     records = []
-    fallback_outfall = os.path.basename(csv_path).replace(".csv", "")
+    offset = 0
+    while True:
+        params["resultOffset"] = offset
+        request = Request(
+            f"{RELEASE_HISTORY_QUERY_URL}?{urlencode(params)}",
+            headers={"User-Agent": "sewage-monitor/1.0"},
+        )
+        with urlopen(request, timeout=30) as response:
+            payload = json.load(response)
 
-    print(f"Writing CSV {csv_path}")
-    with open(csv_path, newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        reader.fieldnames = [h.replace('\ufeff', '').replace('"', '') for h in reader.fieldnames]
+        if "error" in payload:
+            raise RuntimeError(f"Southern Water data query failed: {payload['error']}")
 
-        for row in reader:
-            clean_row = {k.replace('\ufeff', '').replace('"', ''): v for k, v in row.items()}
+        features = payload.get("features")
+        if not isinstance(features, list):
+            raise RuntimeError("Southern Water response did not contain a features list")
 
-            record = {
-                "Outfall": clean_row.get("Outfall") or fallback_outfall,
-                "Status": clean_row.get("Status"),
-                "Start": clean_row.get("Start (Formatted)"),
-                "End": clean_row.get("End (Formatted)"),
-                "Duration": clean_row.get("Duration"),
-                "BathingWater": clean_row.get("Bathing Water"),
-                "ImpactStatus": clean_row.get("Impact Status")
-            }
-            records.append(record)
+        for feature in features:
+            attributes = feature.get("attributes") or {}
+            start_ms = attributes.get("Start")
+            if start_ms is None:
+                continue
+
+            end_ms = attributes.get("End_")
+            records.append({
+                "Outfall": attributes.get("Outfall"),
+                "Status": attributes.get("Status"),
+                "Start": format_timestamp(start_ms),
+                "End": format_timestamp(end_ms) if end_ms is not None else None,
+                "BathingWater": attributes.get("BathingSite"),
+                "ImpactStatus": attributes.get("Impact_Status"),
+            })
+
+        if not payload.get("exceededTransferLimit"):
+            break
+        if not features:
+            raise RuntimeError("Southern Water query pagination returned no records")
+        offset += len(features)
 
     return records
 
 
-
-# ---------------------------------------------------------
-# CONSOLIDATE SPILLS BY BATHING SITE + DATE
-# ---------------------------------------------------------
 def consolidate_records(records):
     grouped = {}
 
-    print("Consolidating records")
-    for r in records:
-        start_str = r["Start"]
-        end_str = r["End"]
-        if not start_str or not end_str:
+    for record in records:
+        start_str = record["Start"]
+        if not start_str:
             continue
 
-        dt = datetime.strptime(start_str.split(" ")[0], "%d/%m/%Y")
-        date_key = dt.strftime("%Y-%m-%d")
-
-        bw = r["BathingWater"]
-        outfall = r["Outfall"]
-
-        key = (bw, date_key)
+        start_dt = datetime.strptime(
+            start_str, "%d/%m/%Y %H:%M:%S GMT"
+        ).replace(tzinfo=timezone.utc)
+        date_key = start_dt.strftime("%Y-%m-%d")
+        bathing_water = record["BathingWater"]
+        key = (bathing_water, date_key)
+        end_str = record["End"]
 
         if key not in grouped:
             grouped[key] = {
-                "Bathing Water": bw,
+                "Bathing Water": bathing_water,
                 "Date": date_key,
-                "Earliest Start": r["Start"],
-                "Latest End": r["End"],
-                "Outfalls": {outfall},
-                "Statuses": {r["Status"]},
-                "ImpactStatuses": {r["ImpactStatus"]}
+                "Earliest Start": start_str,
+                "Latest End": end_str,
+                "Outfalls": {record["Outfall"]},
+                "Statuses": {record["Status"]},
+                "ImpactStatuses": {record["ImpactStatus"]},
             }
-        else:
-            entry = grouped[key]
+            continue
 
-            if r["Start"] < entry["Earliest Start"]:
-                entry["Earliest Start"] = r["Start"]
+        entry = grouped[key]
+        if start_str < entry["Earliest Start"]:
+            entry["Earliest Start"] = start_str
 
-            if r["End"] > entry["Latest End"]:
-                entry["Latest End"] = r["End"]
+        if end_str is None:
+            entry["Latest End"] = None
+        elif entry["Latest End"] is not None and end_str > entry["Latest End"]:
+            entry["Latest End"] = end_str
 
-            entry["Outfalls"].add(outfall)
-            entry["Statuses"].add(r["Status"])
-            entry["ImpactStatuses"].add(r["ImpactStatus"])
+        entry["Outfalls"].add(record["Outfall"])
+        entry["Statuses"].add(record["Status"])
+        entry["ImpactStatuses"].add(record["ImpactStatus"])
 
-    # ---------------------------------------------------------
-    # ADD TOTAL DURATION + MOST SEVERE STATUS + IMPACT STATUS
-    # ---------------------------------------------------------
     final = []
-
-    print("Grouping values")
+    now = datetime.now(timezone.utc)
     for entry in grouped.values():
-        start_dt = datetime.strptime(entry["Earliest Start"], "%d/%m/%Y %H:%M:%S GMT")
-        end_dt = datetime.strptime(entry["Latest End"], "%d/%m/%Y %H:%M:%S GMT")
+        start_dt = datetime.strptime(
+            entry["Earliest Start"], "%d/%m/%Y %H:%M:%S GMT"
+        ).replace(tzinfo=timezone.utc)
+        is_ongoing = entry["Latest End"] is None
+        end_dt = (
+            now
+            if is_ongoing
+            else datetime.strptime(
+                entry["Latest End"], "%d/%m/%Y %H:%M:%S GMT"
+            ).replace(tzinfo=timezone.utc)
+        )
 
-        duration_seconds = int((end_dt - start_dt).total_seconds())
+        duration_seconds = max(0, int((end_dt - start_dt).total_seconds()))
         hours = duration_seconds // 3600
         minutes = (duration_seconds % 3600) // 60
         formatted_duration = f"{hours} hours {minutes} minutes"
-
-        # Pick most severe Status
-        severe_status = max(entry["Statuses"], key=lambda s: STATUS_RANK.get(s, 0))
-
-        # Pick most severe Impact Status
-        severe_impact = max(entry["ImpactStatuses"], key=lambda s: IMPACT_RANK.get(s, 0))
+        if is_ongoing:
+            formatted_duration += " (ongoing)"
 
         final.append({
             "BathingWater": entry["Bathing Water"],
@@ -228,18 +184,17 @@ def consolidate_records(records):
             "End": entry["Latest End"],
             "TotalDuration": formatted_duration,
             "AffectedOutfalls": ", ".join(sorted(entry["Outfalls"])),
-            "Status": severe_status,
-            "ImpactStatus": severe_impact
+            "Status": max(entry["Statuses"], key=lambda status: STATUS_RANK.get(status, 0)),
+            "ImpactStatus": max(
+                entry["ImpactStatuses"],
+                key=lambda status: IMPACT_RANK.get(status, 0),
+            ),
         })
 
     return final
 
 
-# ---------------------------------------------------------
-# MAIN DATA COLLECTION
-# ---------------------------------------------------------
-async def get_data(download_dir=download_dir_glob, report_dir=report_dir_glob):
-
+async def get_data(report_dir=report_dir_glob):
     pathcontains = os.getenv("PWD", "")
     use_days = 3 if "runner" in pathcontains else 5
     print(f"Delta days = {use_days}")
@@ -247,52 +202,30 @@ async def get_data(download_dir=download_dir_glob, report_dir=report_dir_glob):
     end_date = date.today()
     start_date = end_date - timedelta(days=use_days)
     print(f"Start date: {start_date}")
+    print(f"End date: {end_date}")
 
-    start_str = start_date.strftime("%Y-%m-%d")
-    end_str = end_date.strftime("%Y-%m-%d")
-    print(f"End date: {end_str}")
+    records = await asyncio.to_thread(fetch_release_records, start_date, end_date)
+    print(f"Fetched {len(records)} release records for {', '.join(BATHING_SITES)}")
+    consolidated = consolidate_records(records)
 
-    downloaded_files = []
-    all_records = []
-
-    site = "SANDGATE GRANVILLE PARADE"
-
-    url = (
-        f"https://riversandseaswatch.southernwater.co.uk/release-history?"
-        f"BathingSite={site}&StartDate={start_str}T00%3A00&EndDate={end_str}T23%3A59"
-    )
-
-    try:
-        csv_path = await get_sewage(url, download_dir)
-        if csv_path:
-            downloaded_files.append(csv_path)
-            records = parse_csv_to_records(csv_path)
-            all_records.extend(records)
-    except Exception as e:
-        print(f"Error for {site}: {e}")
-
-    if not os.path.exists(report_dir):
-        os.makedirs(report_dir)
-
+    os.makedirs(report_dir, exist_ok=True)
     json_path = os.path.join(report_dir, "sewage.json")
-
-    if len(all_records) == 0:
-        with open(json_path, "w", encoding="utf-8") as jf:
+    with open(json_path, "w", encoding="utf-8") as json_file:
+        if consolidated:
+            json.dump(consolidated, json_file, indent=2)
+        else:
             json.dump(
-                {"message": "No spills", "start_date": start_str, "end_date": end_str},
-                jf,
-                indent=2
+                {
+                    "message": "No spills",
+                    "start_date": start_date.isoformat(),
+                    "end_date": end_date.isoformat(),
+                },
+                json_file,
+                indent=2,
             )
-    else:
-        consolidated = consolidate_records(all_records)
-        with open(json_path, "w", encoding="utf-8") as jf:
-            json.dump(consolidated, jf, indent=2)
 
     print(f"JSON written to {json_path}")
 
 
-# ---------------------------------------------------------
-# ENTRY POINT
-# ---------------------------------------------------------
 if __name__ == "__main__":
     asyncio.run(get_data())
