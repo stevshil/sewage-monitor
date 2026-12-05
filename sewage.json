@@ -1,0 +1,42 @@
+[
+  {
+    "BathingWater": "FOLKESTONE",
+    "Date": "2026-12-02",
+    "Start": "02/12/2026 21:23:52 GMT",
+    "End": "04/12/2026 01:59:39 GMT",
+    "TotalDuration": "28 hours 35 minutes",
+    "AffectedOutfalls": "THE STADE FOLKESTONE",
+    "Status": "Under Review",
+    "ImpactStatus": "Impacted"
+  },
+  {
+    "BathingWater": "SEABROOK",
+    "Date": "2026-12-02",
+    "Start": "02/12/2026 21:23:52 GMT",
+    "End": "04/12/2026 01:59:39 GMT",
+    "TotalDuration": "28 hours 35 minutes",
+    "AffectedOutfalls": "THE STADE FOLKESTONE",
+    "Status": "Under Review",
+    "ImpactStatus": "Impacted"
+  },
+  {
+    "BathingWater": "HYTHE",
+    "Date": "2026-12-02",
+    "Start": "02/12/2026 21:23:52 GMT",
+    "End": "04/12/2026 01:59:39 GMT",
+    "TotalDuration": "28 hours 35 minutes",
+    "AffectedOutfalls": "THE STADE FOLKESTONE",
+    "Status": "Under Review",
+    "ImpactStatus": "Not Impacted"
+  },
+  {
+    "BathingWater": "SANDGATE GRANVILLE PARADE",
+    "Date": "2026-12-02",
+    "Start": "02/12/2026 21:23:52 GMT",
+    "End": "04/12/2026 01:59:39 GMT",
+    "TotalDuration": "28 hours 35 minutes",
+    "AffectedOutfalls": "THE STADE FOLKESTONE",
+    "Status": "Under Review",
+    "ImpactStatus": "Impacted"
+  }
+]
