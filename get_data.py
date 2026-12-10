@@ -30,7 +30,7 @@ STATUS_RANK = {
     "Ended": 1,
     "Not Genuine": 0,
     "": 0,
-    None: 0,
+    None: 0,    
 }
 
 IMPACT_RANK = {
