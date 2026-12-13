@@ -1,6 +1,8 @@
-name: Publish Sewage Monitor to GitHub Pages
+name: Hourly Sewage Monitor
 
 on:
+  schedule:
+    - cron: "0 * * * *"   # Every hour
   workflow_dispatch:
 
 jobs:
