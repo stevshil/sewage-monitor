@@ -196,7 +196,8 @@ def consolidate_records(records):
 
 async def get_data(report_dir=report_dir_glob):
     pathcontains = os.getenv("PWD", "")
-    use_days = 3 if "runner" in pathcontains else 5
+    use_days = 3 if "runner" in pathcontains or os.getenv("AWS_LAMBDA_FUNCTION_NAME") else 5
+    # use_days = 3 if "runner" in pathcontains else 5
     print(f"Delta days = {use_days}")
 
     end_date = date.today()
