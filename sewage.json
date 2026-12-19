@@ -1,0 +1,82 @@
+[
+  {
+    "BathingWater": "FOLKESTONE",
+    "Date": "2026-12-19",
+    "Start": "19/12/2026 13:14:42 GMT",
+    "End": "19/12/2026 14:45:45 GMT",
+    "TotalDuration": "1 hours 31 minutes",
+    "AffectedOutfalls": "RANGE ROAD HYTHE K LONG",
+    "Status": "Genuine",
+    "ImpactStatus": "Not Impacted"
+  },
+  {
+    "BathingWater": "SEABROOK",
+    "Date": "2026-12-19",
+    "Start": "19/12/2026 13:14:42 GMT",
+    "End": "19/12/2026 14:45:45 GMT",
+    "TotalDuration": "1 hours 31 minutes",
+    "AffectedOutfalls": "RANGE ROAD HYTHE K LONG",
+    "Status": "Genuine",
+    "ImpactStatus": "Not Impacted"
+  },
+  {
+    "BathingWater": "HYTHE",
+    "Date": "2026-12-19",
+    "Start": "19/12/2026 13:14:42 GMT",
+    "End": "19/12/2026 14:45:45 GMT",
+    "TotalDuration": "1 hours 31 minutes",
+    "AffectedOutfalls": "RANGE ROAD HYTHE K LONG",
+    "Status": "Genuine",
+    "ImpactStatus": "Impacted"
+  },
+  {
+    "BathingWater": "SANDGATE GRANVILLE PARADE",
+    "Date": "2026-12-19",
+    "Start": "19/12/2026 13:14:42 GMT",
+    "End": "19/12/2026 14:45:45 GMT",
+    "TotalDuration": "1 hours 31 minutes",
+    "AffectedOutfalls": "RANGE ROAD HYTHE K LONG",
+    "Status": "Genuine",
+    "ImpactStatus": "Not Impacted"
+  },
+  {
+    "BathingWater": "FOLKESTONE",
+    "Date": "2026-12-16",
+    "Start": "16/12/2026 22:32:34 GMT",
+    "End": "17/12/2026 00:12:54 GMT",
+    "TotalDuration": "1 hours 40 minutes",
+    "AffectedOutfalls": "RANGE ROAD HYTHE K LONG",
+    "Status": "Genuine",
+    "ImpactStatus": "Not Impacted"
+  },
+  {
+    "BathingWater": "SEABROOK",
+    "Date": "2026-12-16",
+    "Start": "16/12/2026 22:32:34 GMT",
+    "End": "17/12/2026 00:12:54 GMT",
+    "TotalDuration": "1 hours 40 minutes",
+    "AffectedOutfalls": "RANGE ROAD HYTHE K LONG",
+    "Status": "Genuine",
+    "ImpactStatus": "Not Impacted"
+  },
+  {
+    "BathingWater": "HYTHE",
+    "Date": "2026-12-16",
+    "Start": "16/12/2026 22:32:34 GMT",
+    "End": "17/12/2026 00:12:54 GMT",
+    "TotalDuration": "1 hours 40 minutes",
+    "AffectedOutfalls": "RANGE ROAD HYTHE K LONG",
+    "Status": "Genuine",
+    "ImpactStatus": "Impacted"
+  },
+  {
+    "BathingWater": "SANDGATE GRANVILLE PARADE",
+    "Date": "2026-12-16",
+    "Start": "16/12/2026 22:32:34 GMT",
+    "End": "17/12/2026 00:12:54 GMT",
+    "TotalDuration": "1 hours 40 minutes",
+    "AffectedOutfalls": "RANGE ROAD HYTHE K LONG",
+    "Status": "Genuine",
+    "ImpactStatus": "Not Impacted"
+  }
+]
