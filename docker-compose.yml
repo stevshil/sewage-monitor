@@ -1,0 +1,8 @@
+services:
+  sewagemonitor:
+    image: steve353/sewagemonitor:1.0
+    build:
+      context: .
+      dockerfile: Dockerfile.python
+    volumes:
+      - ./reports:/app/reports

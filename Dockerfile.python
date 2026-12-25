@@ -1,0 +1,10 @@
+FROM python:3.16-rc-alpine3.25
+RUN apk add --update --no-cache python3 && ln -sf python3 /usr/bin/python
+RUN python3 -m ensurepip
+RUN pip3 install --no-cache --upgrade pip setuptools
+RUN pip install uv 
+RUN mkdir /app
+COPY get_data.py pyproject.toml uv.lock /app
+WORKDIR /app
+VOLUME /app/reports
+ENTRYPOINT [ "uv", "run", "get_data.py" ]

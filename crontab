@@ -1,0 +1,3 @@
+0 * * * * docker compose run --rm -T sewagemonitor
+OR
+0 * * * * cd /home/steve/www/alerts && docker run -v $PWD:/app/reports steve353/sewagemonitor:latest
