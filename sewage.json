@@ -1,0 +1,92 @@
+[
+  {
+    "BathingWater": "SEABROOK",
+    "Date": "2027-01-01",
+    "Start": "01/01/2027 06:13:17 GMT",
+    "End": "02/01/2027 03:42:18 GMT",
+    "TotalDuration": "21 hours 29 minutes",
+    "AffectedOutfalls": "ELIZABETH STREET DOVER, RANGE ROAD HYTHE K LONG, RANGE ROAD HYTHE K SHORT, THE STADE FOLKESTONE",
+    "Status": "Genuine",
+    "ImpactStatus": "Impacted"
+  },
+  {
+    "BathingWater": "HYTHE",
+    "Date": "2027-01-01",
+    "Start": "01/01/2027 06:13:17 GMT",
+    "End": "02/01/2027 03:42:18 GMT",
+    "TotalDuration": "21 hours 29 minutes",
+    "AffectedOutfalls": "ELIZABETH STREET DOVER, RANGE ROAD HYTHE K LONG, RANGE ROAD HYTHE K SHORT, THE STADE FOLKESTONE",
+    "Status": "Genuine",
+    "ImpactStatus": "Impacted"
+  },
+  {
+    "BathingWater": "SANDGATE GRANVILLE PARADE",
+    "Date": "2027-01-01",
+    "Start": "01/01/2027 06:13:17 GMT",
+    "End": "02/01/2027 03:42:18 GMT",
+    "TotalDuration": "21 hours 29 minutes",
+    "AffectedOutfalls": "ELIZABETH STREET DOVER, RANGE ROAD HYTHE K LONG, RANGE ROAD HYTHE K SHORT, THE STADE FOLKESTONE",
+    "Status": "Genuine",
+    "ImpactStatus": "Impacted"
+  },
+  {
+    "BathingWater": "FOLKESTONE",
+    "Date": "2027-01-01",
+    "Start": "01/01/2027 06:13:17 GMT",
+    "End": "02/01/2027 03:42:18 GMT",
+    "TotalDuration": "21 hours 29 minutes",
+    "AffectedOutfalls": "ELIZABETH STREET DOVER, RANGE ROAD HYTHE K LONG, THE STADE FOLKESTONE",
+    "Status": "Genuine",
+    "ImpactStatus": "Impacted"
+  },
+  {
+    "BathingWater": "ST MARGARETS BAY",
+    "Date": "2027-01-01",
+    "Start": "01/01/2027 11:15:56 GMT",
+    "End": "01/01/2027 14:14:21 GMT",
+    "TotalDuration": "2 hours 58 minutes",
+    "AffectedOutfalls": "ELIZABETH STREET DOVER",
+    "Status": "Genuine",
+    "ImpactStatus": "Impacted"
+  },
+  {
+    "BathingWater": "FOLKESTONE",
+    "Date": "2026-12-30",
+    "Start": "30/12/2026 05:15:05 GMT",
+    "End": "30/12/2026 11:23:42 GMT",
+    "TotalDuration": "6 hours 8 minutes",
+    "AffectedOutfalls": "RANGE ROAD HYTHE K LONG, THE STADE FOLKESTONE",
+    "Status": "Genuine",
+    "ImpactStatus": "Impacted"
+  },
+  {
+    "BathingWater": "SEABROOK",
+    "Date": "2026-12-30",
+    "Start": "30/12/2026 05:15:05 GMT",
+    "End": "30/12/2026 11:23:42 GMT",
+    "TotalDuration": "6 hours 8 minutes",
+    "AffectedOutfalls": "RANGE ROAD HYTHE K LONG, THE STADE FOLKESTONE",
+    "Status": "Genuine",
+    "ImpactStatus": "Impacted"
+  },
+  {
+    "BathingWater": "HYTHE",
+    "Date": "2026-12-30",
+    "Start": "30/12/2026 05:15:05 GMT",
+    "End": "30/12/2026 11:23:42 GMT",
+    "TotalDuration": "6 hours 8 minutes",
+    "AffectedOutfalls": "RANGE ROAD HYTHE K LONG, THE STADE FOLKESTONE",
+    "Status": "Genuine",
+    "ImpactStatus": "Impacted"
+  },
+  {
+    "BathingWater": "SANDGATE GRANVILLE PARADE",
+    "Date": "2026-12-30",
+    "Start": "30/12/2026 05:15:05 GMT",
+    "End": "30/12/2026 11:23:42 GMT",
+    "TotalDuration": "6 hours 8 minutes",
+    "AffectedOutfalls": "RANGE ROAD HYTHE K LONG, THE STADE FOLKESTONE",
+    "Status": "Genuine",
+    "ImpactStatus": "Impacted"
+  }
+]
